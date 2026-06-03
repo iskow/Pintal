@@ -1,0 +1,47 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Theme / Color Palette Generator</title>
+  <link rel="stylesheet" href="styles.css" />
+</head>
+<body>
+  <main class="app-shell">
+    <header>
+      <h1>Theme / Color Palette Generator</h1>
+      <p>Create, preview, and export beautiful color palettes instantly.</p>
+    </header>
+
+    <section class="controls-panel">
+      <div class="control-row">
+        <button id="generateBtn" class="primary-btn">Generate Palette</button>
+        <button id="copyBtn" class="secondary-btn">Copy CSS Variables</button>
+      </div>
+      <div class="control-row">
+        <label>
+          Number of colors:
+          <input id="colorCount" type="number" min="3" max="8" value="5" />
+        </label>
+        <label>
+          Format:
+          <select id="formatSelect">
+            <option value="hex">HEX</option>
+            <option value="rgb">RGB</option>
+            <option value="hsl">HSL</option>
+          </select>
+        </label>
+      </div>
+    </section>
+
+    <section class="palette-grid" id="paletteGrid"></section>
+
+    <section class="output-panel">
+      <h2>CSS Variables</h2>
+      <pre id="cssOutput"></pre>
+    </section>
+  </main>
+
+  <script src="script.js"></script>
+</body>
+</html>
