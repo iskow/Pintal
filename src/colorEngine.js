@@ -140,12 +140,16 @@ export function monochromatic(hex) {
  * @returns {string[]} Exactly 5 HEX colors
  */
 export function generatePalette(hex, harmonyType) {
-  const { h } = hexToHsl(hex);
+  const { h, s } = hexToHsl(hex);
 
-  // Generate neutrals derived from the base color's hue (with high saturation tint)
-  const neutralLight = hslToHex(h, 90, 94);  // High saturation light neutral
-  const neutralDark = hslToHex(h, 85, 12);   // High saturation dark neutral
-  const neutralMedium = hslToHex(h, 88, 50); // High saturation mid neutral
+  // Neutral saturation scales with the base color's own saturation, so a
+  // muted/pastel base yields equally subdued neutrals instead of jarring
+  // high-saturation accents — keeps the whole palette consistent in feel,
+  // not just the single base swatch.
+  const neutralSat = Math.min(95, s + 12);
+  const neutralLight = hslToHex(h, neutralSat, 94);
+  const neutralDark = hslToHex(h, neutralSat, 12);
+  const neutralMedium = hslToHex(h, neutralSat, 50);
 
   let colors = [];
   switch (harmonyType) {
@@ -229,8 +233,8 @@ export function getLuminance(hex) {
 export function getContrastRatio(hex1, hex2) {
   const l1 = getLuminance(hex1);
   const l2 = getLuminance(hex2);
-  const ratio = l1 > l2 
-    ? (l1 + 0.05) / (l2 + 0.05) 
+  const ratio = l1 > l2
+    ? (l1 + 0.05) / (l2 + 0.05)
     : (l2 + 0.05) / (l1 + 0.05);
   return Math.round(ratio * 100) / 100;
 }
@@ -291,7 +295,7 @@ export const useCasePresets = {
  */
 export function getColorName(hex) {
   const { h, l } = hexToHsl(hex);
-  
+
   // Lightness prefix
   let prefix = 'Mid';
   if (l > 70) {
@@ -318,6 +322,57 @@ export function getColorName(hex) {
   else hueName = 'red'; // Covers h >= 345 || h < 15
 
   return `${prefix} ${hueName}`;
+}
+
+/**
+ * Extracts the dominant colors from raw image pixel data using simple
+ * color-bucket quantization (no external dependencies required).
+ * @param {ImageData} imageData - Canvas ImageData (RGBA) for the image to sample
+ * @param {number} numColors - How many dominant colors to return (default 5)
+ * @returns {string[]} Array of HEX colors, ordered most → least dominant
+ */
+export function extractDominantColors(imageData, numColors = 5) {
+  const { data } = imageData;
+  const bucketSize = 32; // quantization step per channel (256 / 32 = 8 buckets per channel)
+  const sampleStride = 4; // sample every 4th pixel for performance on large images
+  const buckets = new Map();
+
+  for (let i = 0; i < data.length; i += 4 * sampleStride) {
+    const r = data[i];
+    const g = data[i + 1];
+    const b = data[i + 2];
+    const a = data[i + 3];
+    if (a < 125) continue; // skip mostly-transparent pixels
+
+    const key = `${Math.floor(r / bucketSize)},${Math.floor(g / bucketSize)},${Math.floor(b / bucketSize)}`;
+    const bucket = buckets.get(key);
+    if (bucket) {
+      bucket.rSum += r;
+      bucket.gSum += g;
+      bucket.bSum += b;
+      bucket.count += 1;
+    } else {
+      buckets.set(key, { rSum: r, gSum: g, bSum: b, count: 1 });
+    }
+  }
+
+  const sorted = Array.from(buckets.values()).sort((a, b) => b.count - a.count);
+
+  const toHex = (v) => {
+    const hex = Math.round(v).toString(16);
+    return hex.length === 1 ? '0' + hex : hex;
+  };
+
+  const colors = sorted.slice(0, numColors).map(({ rSum, gSum, bSum, count }) => {
+    return `#${toHex(rSum / count)}${toHex(gSum / count)}${toHex(bSum / count)}`.toUpperCase();
+  });
+
+  // Pad with neutral gray fallbacks if the image had fewer distinct buckets than requested
+  while (colors.length < numColors) {
+    colors.push('#CCCCCC');
+  }
+
+  return colors;
 }
 
 /**
